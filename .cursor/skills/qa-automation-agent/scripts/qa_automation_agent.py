@@ -129,6 +129,15 @@ def camel_case(value: str, upper_first: bool = True) -> str:
     return first + rest
 
 
+def lower_first(value: str) -> str:
+    if not value:
+        return value
+    cleaned = re.sub(r"[^a-zA-Z0-9_]", "", value)
+    if not cleaned:
+        return "generatedTest"
+    return cleaned[0].lower() + cleaned[1:]
+
+
 def tokens(value: str) -> set[str]:
     return {
         token.lower()
@@ -302,6 +311,43 @@ def scan_dev_repo(dev_repo: Path) -> list[Endpoint]:
                 )
 
     return sorted(endpoints, key=lambda endpoint: (not endpoint.is_lma, endpoint.path, endpoint.http_method))
+
+
+def endpoints_from_requirement(requirement: Requirement) -> list[Endpoint]:
+    endpoints: list[Endpoint] = []
+    seen: set[tuple[str, str]] = set()
+    patterns = [
+        re.compile(r"\b(GET|POST|PUT|PATCH|DELETE)\s+(/[A-Za-z0-9_{}./-]+)", re.I),
+        re.compile(r"(?<!\w)(/[A-Za-z0-9_{}./-]+)"),
+    ]
+    for text in [*requirement.api_details, requirement.raw_text]:
+        for pattern in patterns:
+            for match in pattern.finditer(text):
+                if len(match.groups()) == 2:
+                    explicit_method = True
+                    method = match.group(1).upper()
+                    path = match.group(2)
+                else:
+                    explicit_method = False
+                    method = "GET"
+                    path = match.group(1)
+                key = (method, path)
+                if key in seen or (not explicit_method and any(existing_path == path for _, existing_path in seen)):
+                    continue
+                seen.add(key)
+                endpoints.append(
+                    Endpoint(
+                        http_method=method,
+                        path=normalize_path(path),
+                        controller="InputSpecification",
+                        handler_method=camel_case(path, upper_first=False),
+                        source_file="PRD/Jira input",
+                        is_lma="/lma/" in normalize_path(path),
+                        matched_score=10,
+                        matched_terms=[path],
+                    )
+                )
+    return endpoints
 
 
 def scan_utility_catalog(automation_repo: Path) -> UtilityCatalog:
@@ -581,7 +627,7 @@ def build_java_test(requirement: Requirement, endpoints: list[Endpoint], utiliti
         lines.extend(
             [
                 f"    @Test(groups = {success_groups}, description = \"Validate successful {endpoint.http_method} {java_string(endpoint.path)}\")",
-                f"    public void {camel_case(base + 'Success', upper_first=False)}() {{",
+                f"    public void {lower_first(base + 'Success')}() {{",
                 *request_invocation(endpoint, include_auth=True),
                 "",
                 "        response.then()",
@@ -590,7 +636,7 @@ def build_java_test(requirement: Requirement, endpoints: list[Endpoint], utiliti
                 "    }",
                 "",
                 f"    @Test(groups = {{\"regression\"}}, description = \"Validate auth rejection for {endpoint.http_method} {java_string(endpoint.path)}\")",
-                f"    public void {camel_case(base + 'Unauthorized', upper_first=False)}() {{",
+                f"    public void {lower_first(base + 'Unauthorized')}() {{",
                 *request_invocation(endpoint, include_auth=False),
                 "",
                 "        response.then()",
@@ -604,7 +650,7 @@ def build_java_test(requirement: Requirement, endpoints: list[Endpoint], utiliti
             lines.extend(
                 [
                     f"    @Test(groups = {{\"regression\"}}, description = \"Validate payload rules for {endpoint.http_method} {java_string(endpoint.path)}\")",
-                    f"    public void {camel_case(base + 'InvalidPayload', upper_first=False)}() {{",
+                    f"    public void {lower_first(base + 'InvalidPayload')}() {{",
                     "        Response response = authorizedRequest()",
                     "                .body(invalidPayload())",
                     "                .when()",
@@ -824,7 +870,13 @@ def main(argv: list[str]) -> int:
         return 2
 
     requirement = parse_requirement(prd_file)
-    endpoints = scan_dev_repo(dev_repo)
+    discovered_endpoints = scan_dev_repo(dev_repo)
+    requirement_endpoints = endpoints_from_requirement(requirement)
+    discovered_keys = {(endpoint.http_method, endpoint.path) for endpoint in discovered_endpoints}
+    supplemental_endpoints = [
+        endpoint for endpoint in requirement_endpoints if (endpoint.http_method, endpoint.path) not in discovered_keys
+    ]
+    endpoints = [*discovered_endpoints, *supplemental_endpoints]
     covered_endpoints, existing_test_names = scan_existing_coverage(automation_repo)
     utilities = scan_utility_catalog(automation_repo)
     impacted = rank_endpoints(requirement, endpoints)[: args.max_endpoints]

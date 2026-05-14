@@ -161,7 +161,7 @@ Pay special attention to onboarding, CPV, and Aadhaar flows.
 Use the helper to bootstrap analysis artifacts:
 
 ```bash
-python .cursor/skills/qa-automation-agent/scripts/qa_automation_agent.py \
+python3 .cursor/skills/qa-automation-agent/scripts/qa_automation_agent.py \
   --prd-file path/to/prd-or-jira.md \
   --automation-repo . \
   --dev-repo ../sales-dashboard-java \
@@ -171,7 +171,7 @@ python .cursor/skills/qa-automation-agent/scripts/qa_automation_agent.py \
 Optional execution:
 
 ```bash
-python .cursor/skills/qa-automation-agent/scripts/qa_automation_agent.py \
+python3 .cursor/skills/qa-automation-agent/scripts/qa_automation_agent.py \
   --prd-file path/to/prd-or-jira.md \
   --automation-repo . \
   --dev-repo ../sales-dashboard-java \

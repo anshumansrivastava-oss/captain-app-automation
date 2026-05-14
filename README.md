@@ -23,7 +23,7 @@ The skill guides an AI agent to:
 Bootstrap artifacts with:
 
 ```bash
-python .cursor/skills/qa-automation-agent/scripts/qa_automation_agent.py \
+python3 .cursor/skills/qa-automation-agent/scripts/qa_automation_agent.py \
   --prd-file .cursor/skills/qa-automation-agent/examples/sample-jira-input.md \
   --automation-repo . \
   --dev-repo ../sales-dashboard-java \
