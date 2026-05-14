@@ -1,0 +1,13 @@
+<!DOCTYPE suite SYSTEM "https://testng.org/testng-1.0.dtd">
+<suite name="Captain App E2E Suite" parallel="false">
+    <test name="E2E Tests">
+        <groups>
+            <run>
+                <include name="e2e"/>
+            </run>
+        </groups>
+        <packages>
+            <package name="com.captain.qa"/>
+        </packages>
+    </test>
+</suite>
